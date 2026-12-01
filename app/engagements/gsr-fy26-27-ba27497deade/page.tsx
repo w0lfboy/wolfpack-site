@@ -9,8 +9,18 @@ import {
   ENGAGEMENT_CODE,
   type DocId,
 } from "../documents";
+import {
+  completeness,
+  type AccessDraft,
+  type AccessSubmission,
+} from "../access-form";
 import { isUnlocked } from "../gate-lib";
-import { readRecord, type SignatureRecord } from "../store";
+import {
+  readAccessDraft,
+  readAccessSubmission,
+  readRecord,
+  type SignatureRecord,
+} from "../store";
 import { SignPanel } from "./SignPanel";
 
 /* Says nothing about which client this is for. The metadata is identical
@@ -63,6 +73,63 @@ function DocumentLinks({ id, signed }: { id: DocId; signed: boolean }) {
   );
 }
 
+function AccessStatus({
+  submission,
+  draft,
+  outstanding,
+  blocking,
+}: {
+  submission: AccessSubmission | null;
+  draft: AccessDraft | null;
+  outstanding: number | null;
+  blocking: number | null;
+}) {
+  const formHref = `${ENGAGEMENT_BASE}/access`;
+
+  return (
+    <div className="mt-5">
+      {submission ? (
+        <div className="border-l-2 border-accent bg-accent-10 px-4 py-3.5">
+          <p className="font-mono text-[10.5px] tracking-[0.2em] text-accent">
+            RETURNED
+          </p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-stone-300">
+            Returned by{" "}
+            <span className="text-stone-100">{submission.submittedBy}</span> on{" "}
+            {formatSignedAt(submission.submittedAt)} UTC
+            {outstanding ? `, with ${outstanding} item${outstanding === 1 ? "" : "s"} still outstanding` : ""}
+            {blocking ? ` (${blocking} blocking)` : ""}.
+          </p>
+        </div>
+      ) : draft ? (
+        <p className="border border-stone-800 bg-stone-900/40 px-4 py-3 text-[13.5px] leading-relaxed text-stone-400">
+          Draft saved {formatSignedAt(draft.savedAt)} UTC — not yet returned.
+        </p>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        <a
+          href={formHref}
+          className="border border-accent/40 bg-accent-10 px-4 py-2.5 font-mono text-[11px] tracking-[0.18em] text-accent transition-colors hover:border-accent hover:bg-accent-20"
+        >
+          {submission ? "UPDATE THE FORM" : draft ? "CONTINUE THE FORM" : "COMPLETE ONLINE"}
+        </a>
+        {submission ? (
+          <a
+            href={`${ENGAGEMENT_BASE}/download/access-completed`}
+            className="border border-stone-700 px-4 py-2.5 font-mono text-[11px] tracking-[0.18em] text-stone-300 transition-colors hover:border-accent hover:text-accent"
+          >
+            DOWNLOAD COMPLETED
+          </a>
+        ) : null}
+      </div>
+      <p className="mt-4 font-mono text-[10.5px] tracking-[0.16em] text-stone-600">
+        OR USE THE BLANK COPY BELOW IF YOU PREFER WORD
+      </p>
+    </div>
+  );
+}
+
 function SignedStamp({ record }: { record: SignatureRecord }) {
   return (
     <div className="mt-5 border-l-2 border-accent bg-accent-10 px-4 py-3.5">
@@ -84,20 +151,27 @@ function SignedStamp({ record }: { record: SignatureRecord }) {
 export default async function EngagementPage({
   searchParams,
 }: {
-  searchParams: Promise<{ e?: string; signed?: string }>;
+  searchParams: Promise<{ e?: string; signed?: string; returned?: string }>;
 }) {
   if (!(await isUnlocked())) {
     const { e } = await searchParams;
     return <Gate error={e === "1"} />;
   }
 
-  const { signed: justSigned } = await searchParams;
+  const { signed: justSigned, returned: justReturned } = await searchParams;
 
-  const records = Object.fromEntries(
-    await Promise.all(
+  const [recordEntries, accessSubmission, accessDraft] = await Promise.all([
+    Promise.all(
       DOCUMENTS.map(async (doc) => [doc.id, await readRecord(doc.id)] as const),
     ),
-  ) as Record<DocId, SignatureRecord | null>;
+    readAccessSubmission<AccessSubmission>(),
+    readAccessDraft<AccessDraft>(),
+  ]);
+  const records = Object.fromEntries(recordEntries) as Record<
+    DocId,
+    SignatureRecord | null
+  >;
+  const accessGaps = accessDraft ? completeness(accessDraft) : null;
 
   const outstanding = DOCUMENTS.filter((d) => d.signable && !records[d.id]);
 
@@ -141,6 +215,16 @@ export default async function EngagementPage({
         </p>
       ) : null}
 
+      {justReturned ? (
+        <p
+          role="status"
+          className="mt-8 border border-accent/40 bg-accent-10 px-4 py-3.5 text-[13.5px] leading-relaxed text-accent-light"
+        >
+          Access request returned. The completed document is ready to download
+          below, and you can reopen the form to update it at any point.
+        </p>
+      ) : null}
+
       <p className="mt-10 font-mono text-[10.5px] tracking-[0.2em] text-stone-600">
         {outstanding.length === 0
           ? "ALL DOCUMENTS EXECUTED"
@@ -166,6 +250,15 @@ export default async function EngagementPage({
               </p>
 
               {record ? <SignedStamp record={record} /> : null}
+
+              {doc.id === "access" ? (
+                <AccessStatus
+                  submission={accessSubmission}
+                  draft={accessDraft}
+                  outstanding={accessGaps?.outstanding.length ?? null}
+                  blocking={accessGaps?.blockingOutstanding.length ?? null}
+                />
+              ) : null}
 
               <DocumentLinks id={doc.id} signed={Boolean(record)} />
 

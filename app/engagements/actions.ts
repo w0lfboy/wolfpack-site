@@ -4,6 +4,13 @@ import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { renderAccessRequest } from "./access-document";
+import {
+  ACCESS_SECTIONS,
+  fieldKey,
+  type AccessDraft,
+  type AccessSubmission,
+} from "./access-form";
 import { appendSignatureCertificate } from "./certificate";
 import {
   CLIENT_NAME,
@@ -22,6 +29,9 @@ import {
 import {
   readRecord,
   readSource,
+  writeAccessCompleted,
+  writeAccessDraft,
+  writeAccessSubmission,
   writeRecord,
   writeSigned,
   type SignatureRecord,
@@ -168,4 +178,119 @@ export async function signDocument(
   await writeRecord(doc.id, { ...pending, signedSha256: sha256(signed) });
 
   redirect(`${ENGAGEMENT_BASE}?signed=${doc.id}`);
+}
+
+/* ── Environment & Access Request ───────────────────────────────────────── */
+
+export type AccessState = { error?: string; saved?: string };
+
+/** Form inputs are named f.<section>.<field> and r.<section>.<index>.<column>,
+ *  which is what lets one parser serve a schema that changes shape. */
+function parseAccessForm(formData: FormData): Pick<AccessDraft, "fields" | "rows"> {
+  const fields: Record<string, string> = {};
+  const rowBuckets: Record<string, Map<number, Record<string, string>>> = {};
+
+  for (const [key, raw] of formData.entries()) {
+    if (typeof raw !== "string") continue;
+    const text = raw.trim().slice(0, 2_000);
+
+    const field = /^f\.([a-z]+)\.([A-Za-z0-9]+)$/.exec(key);
+    if (field) {
+      fields[fieldKey(field[1], field[2])] = text;
+      continue;
+    }
+
+    const row = /^r\.([a-z]+)\.(\d{1,3})\.([A-Za-z0-9]+)$/.exec(key);
+    if (row) {
+      const [, sectionId, index, column] = row;
+      rowBuckets[sectionId] ??= new Map();
+      const bucket = rowBuckets[sectionId];
+      const i = Number(index);
+      bucket.set(i, { ...(bucket.get(i) ?? {}), [column]: text });
+    }
+  }
+
+  const rows: AccessDraft["rows"] = {};
+  for (const section of ACCESS_SECTIONS) {
+    if (section.kind !== "rows") continue;
+    const bucket = rowBuckets[section.id];
+    // Indices go sparse when a row is removed in the browser, so sort and
+    // compact rather than trusting them as array positions.
+    rows[section.id] = bucket
+      ? [...bucket.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
+      : [];
+  }
+
+  return { fields, rows };
+}
+
+/** Single entry point for the access form. Which button was pressed arrives as
+ *  the submit button's own name/value, so one action and one piece of state
+ *  serve both "save draft" and "return the form". */
+export async function submitAccessForm(
+  prev: AccessState,
+  formData: FormData,
+): Promise<AccessState> {
+  return formData.get("intent") === "return"
+    ? submitAccessRequest(prev, formData)
+    : saveAccessDraft(prev, formData);
+}
+
+async function saveAccessDraft(
+  _prev: AccessState,
+  formData: FormData,
+): Promise<AccessState> {
+  if (!(await isUnlocked())) {
+    return { error: "Your session has expired. Reload the page and re-enter the passcode." };
+  }
+  const parsed = parseAccessForm(formData);
+  await writeAccessDraft({ ...parsed, savedAt: new Date().toISOString() });
+  return { saved: new Date().toISOString() };
+}
+
+async function submitAccessRequest(
+  _prev: AccessState,
+  formData: FormData,
+): Promise<AccessState> {
+  if (!(await isUnlocked())) {
+    return { error: "Your session has expired. Reload the page and re-enter the passcode." };
+  }
+
+  const submittedBy = String(formData.get("submittedBy") ?? "").trim();
+  const submittedByTitle = String(formData.get("submittedByTitle") ?? "").trim();
+  const submittedByEmail = String(formData.get("submittedByEmail") ?? "").trim();
+
+  if (submittedBy.length < 2 || submittedBy.length > 120) {
+    return { error: "Enter your name before returning the form." };
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(submittedByEmail) || submittedByEmail.length > 160) {
+    return { error: "Enter a valid email address." };
+  }
+
+  const parsed = parseAccessForm(formData);
+  const h = await headers();
+  const submission: AccessSubmission = {
+    ...parsed,
+    submittedBy,
+    submittedByTitle,
+    submittedByEmail,
+    submittedAt: new Date().toISOString(),
+    ipAddress: await clientAddress(),
+    userAgent: (h.get("user-agent") ?? "unknown").slice(0, 300),
+  };
+
+  let pdf: Uint8Array;
+  try {
+    pdf = await renderAccessRequest(submission);
+  } catch {
+    return { error: "The completed document could not be generated. Your answers are saved — please try again." };
+  }
+
+  // Draft stays in step with the submission so reopening the form shows what
+  // was actually returned.
+  await writeAccessDraft({ ...parsed, savedAt: submission.submittedAt });
+  await writeAccessSubmission(submission);
+  await writeAccessCompleted(pdf);
+
+  redirect(`${ENGAGEMENT_BASE}?returned=access`);
 }

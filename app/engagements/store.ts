@@ -89,6 +89,64 @@ export async function writeRecord(
   });
 }
 
+/* ── Environment & Access Request ──────────────────────────────────────────
+ *
+ * Unlike a signed contract, this one is meant to be revised: the client saves
+ * a draft, comes back for the account IDs they had to ask a colleague for, and
+ * may send a corrected return afterwards. So these writes overwrite. */
+
+const ACCESS_DRAFT_KEY = `${BLOB_PREFIX}/access/draft.json`;
+const ACCESS_SUBMISSION_KEY = `${BLOB_PREFIX}/access/submission.json`;
+const ACCESS_COMPLETED_KEY = `${BLOB_PREFIX}/access/completed.pdf`;
+
+async function readJson<T>(key: string): Promise<T | null> {
+  const bytes = await readBytes(key);
+  if (!bytes) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function writeJson(key: string, data: unknown): Promise<void> {
+  await put(key, JSON.stringify(data, null, 2), {
+    access: "private",
+    contentType: "application/json",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+  });
+}
+
+export async function readAccessDraft<T>(): Promise<T | null> {
+  return readJson<T>(ACCESS_DRAFT_KEY);
+}
+
+export async function writeAccessDraft(draft: unknown): Promise<void> {
+  await writeJson(ACCESS_DRAFT_KEY, draft);
+}
+
+export async function readAccessSubmission<T>(): Promise<T | null> {
+  return readJson<T>(ACCESS_SUBMISSION_KEY);
+}
+
+export async function writeAccessSubmission(submission: unknown): Promise<void> {
+  await writeJson(ACCESS_SUBMISSION_KEY, submission);
+}
+
+export async function readAccessCompleted(): Promise<Uint8Array | null> {
+  return readBytes(ACCESS_COMPLETED_KEY);
+}
+
+export async function writeAccessCompleted(bytes: Uint8Array): Promise<void> {
+  await put(ACCESS_COMPLETED_KEY, Buffer.from(bytes), {
+    access: "private",
+    contentType: "application/pdf",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+  });
+}
+
 /** Used by the sync script, which replaces source documents deliberately. */
 export async function writeSource(id: DocId, bytes: Uint8Array): Promise<void> {
   await put(sourceKey(id), Buffer.from(bytes), {
