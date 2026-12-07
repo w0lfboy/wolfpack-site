@@ -8,11 +8,13 @@ export const ENGAGEMENT_SLUG = "gsr-fy26-27-ba27497deade";
 export const ENGAGEMENT_BASE = `/engagements/${ENGAGEMENT_SLUG}`;
 export const ENGAGEMENT_CODE = "GSR-PENTEST-FY26-27";
 export const CLIENT_NAME = "Green Shield Risk Solutions";
+/** The registered name, used where the wording has legal effect. */
+export const CLIENT_LEGAL_NAME = "Green Shield Risk Solutions, LLC";
 
 /** Blob key prefix. Separate from the URL slug so one can rotate without the other. */
 export const BLOB_PREFIX = "gsr-fy26-27";
 
-export type DocId = "sow" | "roe" | "access";
+export type DocId = "sow" | "roe" | "access" | "conduct";
 
 export interface EngagementDocument {
   id: DocId;
@@ -53,6 +55,15 @@ export const DOCUMENTS: readonly EngagementDocument[] = [
     file: "Wolfpack_GSR_Environment_Access_Request_FY26-27",
     signable: false,
   },
+  {
+    id: "conduct",
+    kind: "Reference — GSR document",
+    title: "GSR Code of Conduct",
+    summary:
+      "GSR's own Code of Conduct, v1.2. Section 10 of the Statement of Work commits Wolfpack's testers to it, so the copy we were given is kept here with the rest of the file.",
+    file: "GSR_Code_of_Conduct_v1.2",
+    signable: false,
+  },
 ] as const;
 
 export function documentById(id: string): EngagementDocument | undefined {
@@ -66,4 +77,4 @@ export const CONSENT_TEXT =
   "electronic signature on this document, which has the same effect as a " +
   "handwritten signature under the federal E-SIGN Act and the Uniform " +
   "Electronic Transactions Act. I confirm I have read the document in full " +
-  "and have authority to bind Green Shield Risk Solutions to its terms.";
+  `and have authority to bind ${CLIENT_LEGAL_NAME} to its terms.`;

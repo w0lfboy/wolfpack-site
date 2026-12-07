@@ -26,6 +26,8 @@ const DOCUMENTS = [
   ["sow", "Wolfpack_GSR_SOW_FY26-27.pdf"],
   ["roe", "Wolfpack_GSR_RulesOfEngagement_FY26-27.pdf"],
   ["access", "Wolfpack_GSR_Environment_Access_Request_FY26-27.pdf"],
+  // GSR's own document, referenced by Section 10 of the Statement of Work.
+  ["conduct", "GSR_Code_of_Conduct_v1.2.pdf"],
 ];
 
 if (!process.env.BLOB_READ_WRITE_TOKEN) {

@@ -240,7 +240,7 @@ export const ACCESS_SECTIONS: readonly SectionSpec[] = [
       { name: "contact", label: "Email / mobile", kind: "text", width: 0.44, mono: true },
     ],
     seed: [
-      { role: "Primary contact and signatory", name: "Jesse Shamrock", contact: "jesse.shamrock@greenshieldrisk.com" },
+      { role: "Primary contact", name: "Jesse Shamrock", contact: "jesse.shamrock@greenshieldrisk.com" },
       { role: "24/7 emergency contact during testing", name: "", contact: "" },
       { role: "Technical / infrastructure contact", name: "", contact: "" },
       { role: "Who receives the final report", name: "", contact: "" },
@@ -252,9 +252,15 @@ export const ACCESS_SECTIONS: readonly SectionSpec[] = [
     title: "Audit Timing Confirmation",
     blocking: "Blocking for scheduling",
     intro:
-      "Our proposed window is 7–18 December 2026, with the report on 9 January 2027 and the retest letter on 13 March 2027.",
+      "The testing window is fixed by email between Jesse Shamrock and Taylor Fletcher rather than on signature. Active testing must close by 29 January 2027, with the report no later than 12 February 2027 and the retest letter on 13 March 2027.",
     kind: "fields",
     fields: [
+      {
+        name: "testingWindow",
+        label: "Two-week testing window GSR can support",
+        kind: "text",
+        help: "On or before 29 January 2027.",
+      },
       { name: "auditEnd", label: "Confirmed end date of the audit period", kind: "text" },
       { name: "mustBe2026", label: "Must the test fall within calendar year 2026?", kind: "yesno" },
       { name: "accept2027", label: "Will a 2027 test date satisfy the auditor?", kind: "yesno" },
@@ -271,6 +277,38 @@ export const ACCESS_SECTIONS: readonly SectionSpec[] = [
     fields: [
       { name: "owner", label: "Who will make that change", kind: "text" },
       { name: "leadTime", label: "How long it typically takes", kind: "text" },
+    ],
+  },
+  {
+    /* Added at v1.1. GSR's Compass application and its Azure database run in
+       BluePond's environment, and both the SOW and the RoE now require the
+       hosting party's written authorization before either is tested.
+
+       Two questions, not four: every field here counts toward the outstanding
+       list, so a section that cannot be completed by answering "no" would sit
+       in the blocking count for the whole engagement. */
+    id: "thirdparty",
+    number: "11",
+    title: "Third-Party Hosted Assets",
+    blocking: "Blocking if applicable",
+    intro:
+      "Where an in-scope application or database runs in a third party's cloud environment, Wolfpack needs that party's written authorization before testing it. Section 3.2 of the Statement of Work and Sections 4.3 and 8 of the Rules of Engagement both require it.",
+    note:
+      "Wolfpack will leave a third-party hosted asset untested rather than proceed without the hosting party's authorization, even where a path to it is discovered.",
+    kind: "fields",
+    fields: [
+      {
+        name: "hosted",
+        label: "Any in-scope application or database hosted in a third party's environment?",
+        kind: "yesno",
+      },
+      {
+        name: "detail",
+        label:
+          "If yes — which assets, which party hosts them, and the status of that party's written authorization",
+        kind: "textarea",
+        help: "Write \u201CNone\u201D if this does not apply.",
+      },
     ],
   },
 ] as const;

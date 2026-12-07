@@ -60,11 +60,13 @@ export function SignPanel({
   documentTitle,
   defaultEmail,
   defaultName,
+  defaultTitle,
 }: {
   documentId: string;
   documentTitle: string;
   defaultEmail: string;
   defaultName: string;
+  defaultTitle?: string;
 }) {
   const [state, formAction, isPending] = useActionState<SignState, FormData>(
     signDocument,
@@ -186,6 +188,7 @@ export function SignPanel({
             <input
               id={`title-${documentId}`}
               name="signerTitle"
+              defaultValue={defaultTitle}
               type="text"
               required
               placeholder="e.g. Chief Technology Officer"

@@ -38,8 +38,11 @@ export const metadata: Metadata = {
   openGraph: { title: "Engagement Documents — Wolfpack Security LLC" },
 };
 
-const SIGNER_EMAIL = "jesse.shamrock@greenshieldrisk.com";
-const SIGNER_NAME = "Jesse Shamrock";
+/* Chris Barks signs for GSR from v1.1 of the documents; Jesse Shamrock stays
+   the day-to-day contact and is the one who returns the access request. */
+const SIGNER_EMAIL = "chris.barks@greenshieldrisk.com";
+const SIGNER_NAME = "Chris Barks";
+const SIGNER_TITLE = "Chief Operating Officer";
 
 function formatSignedAt(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
@@ -198,6 +201,7 @@ export default async function EngagementPage({
       <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-stone-400">
         For {CLIENT_NAME}. Review each document, sign the two that need
         signing, and download your copies. Signed copies stay available here.
+        These are version 1.1, incorporating GSR’s revisions of 6 December 2026.
       </p>
       <p className="mt-4 max-w-xl text-[14px] leading-relaxed text-stone-500">
         Hard copies are on their way to you separately. Each document may be
@@ -274,6 +278,7 @@ export default async function EngagementPage({
                   documentTitle={doc.title}
                   defaultEmail={SIGNER_EMAIL}
                   defaultName={SIGNER_NAME}
+                  defaultTitle={SIGNER_TITLE}
                 />
               ) : null}
             </section>
