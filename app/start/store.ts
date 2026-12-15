@@ -52,6 +52,20 @@ export async function writeLead(lead: Lead): Promise<string> {
   return pathname;
 }
 
+/* Rewrite a lead already in the store, at the key writeLead returned.
+ *
+ * This exists because keyFor() mints a fresh random tail every call: writing
+ * the same lead twice would leave two objects, and the stale first copy would
+ * sit in the list still flagged as un-notified. Overwrite in place instead. */
+export async function updateLead(pathname: string, lead: Lead): Promise<void> {
+  await put(pathname, JSON.stringify(lead, null, 2), {
+    access: "private",
+    contentType: "application/json",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+  });
+}
+
 /** Every lead, newest first. */
 export async function readLeads(): Promise<Lead[]> {
   const { blobs } = await list({ prefix: `${LEADS_PREFIX}/`, limit: 1000 });

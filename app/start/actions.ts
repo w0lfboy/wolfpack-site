@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { contactEmail } from "./contact";
 import { DRIVERS, TIMELINES } from "./fields";
 import { notifyOfLead } from "./notify";
-import { writeLead, type Lead } from "./store";
+import { updateLead, writeLead, type Lead } from "./store";
 
 export interface InterestState {
   ok: boolean;
@@ -105,8 +105,9 @@ export async function submitInterest(
 
   /* Store first, then notify. The other order would lose the lead entirely
      during a mail provider outage. */
+  let pathname: string;
   try {
-    await writeLead(lead);
+    pathname = await writeLead(lead);
   } catch {
     const fallback = contactEmail();
     return {
@@ -125,7 +126,7 @@ export async function submitInterest(
      to chase, not theirs to worry about. */
   if (await notifyOfLead(lead)) {
     try {
-      await writeLead({ ...lead, notified: true });
+      await updateLead(pathname, { ...lead, notified: true });
     } catch {
       /* The lead is recorded; only the flag failed to update. */
     }
