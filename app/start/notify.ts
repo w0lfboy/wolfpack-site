@@ -42,7 +42,19 @@ export async function notifyOfLead(lead: Lead): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.LEAD_FROM?.trim();
   const to = notifyAddress();
-  if (!key || !from || !to) return false;
+
+  /* Say which piece is missing. A notification that silently never fires is
+     far more expensive than a line in the log — the lead is sitting in the
+     store with nobody told about it. Names only, never values. */
+  if (!key || !from || !to) {
+    const missing = [
+      !key && "RESEND_API_KEY",
+      !from && "LEAD_FROM",
+      !to && "LEAD_NOTIFY_TO/CONTACT_EMAIL",
+    ].filter(Boolean);
+    console.error(`[lead-notify] not sent — unset: ${missing.join(", ")}`);
+    return false;
+  }
 
   try {
     /* Bounded. A provider that hangs must not hold the visitor's submission
@@ -66,8 +78,22 @@ export async function notifyOfLead(lead: Lead): Promise<boolean> {
       signal: AbortSignal.timeout(8000),
     });
 
-    return response.ok;
-  } catch {
+    if (!response.ok) {
+      /* Resend explains the refusal in the body — an unverified sending
+         domain being much the most common. Worth having verbatim: without
+         it the only symptom is a lead that quietly never arrived. */
+      const detail = await response.text().catch(() => "");
+      console.error(
+        `[lead-notify] provider refused (HTTP ${response.status}): ${detail.slice(0, 500)}`,
+      );
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(
+      `[lead-notify] send failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return false;
   }
 }
