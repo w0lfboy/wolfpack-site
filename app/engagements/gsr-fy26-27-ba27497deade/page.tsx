@@ -38,8 +38,13 @@ export const metadata: Metadata = {
   openGraph: { title: "Engagement Documents — Wolfpack Security LLC" },
 };
 
-/* Chris Barks signs for GSR from v1.1 of the documents; Jesse Shamrock stays
-   the day-to-day contact and is the one who returns the access request. */
+/* Chris Barks signs for GSR; Jesse Shamrock stays the day-to-day contact and
+   is the one who returns the access request.
+ *
+ * Chris executed v1.1 on 7 December 2026. v1.2 corrects the insurance
+ * paragraph, so those signature records were cleared from gsr-fy26-27/signed/
+ * on 15 December 2026 to reopen signing. The executed v1.1 PDFs and their
+ * signature records are kept under gsr-fy26-27/signed-v1.1/. */
 const SIGNER_EMAIL = "chris.barks@greenshieldrisk.com";
 const SIGNER_NAME = "Chris Barks";
 const SIGNER_TITLE = "Chief Operating Officer";
@@ -201,7 +206,10 @@ export default async function EngagementPage({
       <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-stone-400">
         For {CLIENT_NAME}. Review each document, sign the two that need
         signing, and download your copies. Signed copies stay available here.
-        These are version 1.1, incorporating GSR’s revisions of 6 December 2026.
+        These are version 1.2, issued 15 December 2026. They replace version
+        1.1 in its entirety: the insurance paragraph now states Wolfpack’s
+        actual cover, which version 1.1 overstated. Nothing else has changed.
+        Because the wording differs, both documents need signing again.
       </p>
       <p className="mt-4 max-w-xl text-[14px] leading-relaxed text-stone-500">
         Hard copies are on their way to you separately. Each document may be
